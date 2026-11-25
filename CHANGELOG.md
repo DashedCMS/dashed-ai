@@ -2,6 +2,11 @@
 
 All notable changes to `dashed-ai` will be documented in this file.
 
+## v4.12.0 - 2026-11-25
+
+### Changed
+- De budgetmeldingen gaan naar de superadmins via de nieuwe vlag `is_superadmin` (vereist dashed-core ^4.124).
+
 ## v4.11.0 - 2026-11-16
 
 ### Added
