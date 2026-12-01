@@ -2,6 +2,10 @@
 
 All notable changes to `dashed-ai` will be documented in this file.
 
+## v4.12.1 - 2026-12-01
+
+- Voorbeeldtekst van het modelveld is vertaalbaar.
+
 ## v4.12.0 - 2026-11-25
 
 ### Changed
