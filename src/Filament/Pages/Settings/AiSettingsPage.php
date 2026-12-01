@@ -158,7 +158,7 @@ class AiSettingsPage extends Page implements HasSchemas
                                 ->required(),
                             TextInput::make('model')
                                 ->label(__('Model'))
-                                ->placeholder('claude-sonnet-5-5')
+                                ->placeholder(__('claude-sonnet-5-5'))
                                 ->required()
                                 ->columnSpan(3),
                             TextInput::make('input')->label(__('Input per 1M'))->numeric(),

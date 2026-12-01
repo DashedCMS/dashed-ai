@@ -140,5 +140,6 @@
     "Welke modellen": "Which models",
     "Ze doen weer mee in de volgende ronde.": "They take part again in the next round.",
     "Zodra hier een Fal.ai API sleutel staat, verschijnt er bij elk afbeelding-veld in de CMS een \"Genereer met AI\" knop. Met een referentieafbeelding wordt nano-banana/edit gebruikt, zonder referentie flux/dev.": "As soon as a Fal.ai API key is set here, a \"Generate with AI\" button appears on every image field in the CMS. With a reference image nano-banana/edit is used, without a reference flux/dev.",
-    "Zonder overschrijven: deze ronde :now afbeeldingen die in minstens één taal geen alt-tekst hebben.": "Without overwrite: this round :now images that have no alt text in at least one language."
+    "Zonder overschrijven: deze ronde :now afbeeldingen die in minstens één taal geen alt-tekst hebben.": "Without overwrite: this round :now images that have no alt text in at least one language.",
+    "claude-sonnet-5-5": "claude-sonnet-5-5"
 }
