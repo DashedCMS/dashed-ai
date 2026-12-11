@@ -2,6 +2,11 @@
 
 All notable changes to `dashed-ai` will be documented in this file.
 
+## v4.13.0 - 2026-12-11
+
+### Changed
+- Standaardprovider, alt-tekst bij uploads, Fal.ai-key en tone-of-voice-brief per site; budget, koers en logboekinstellingen blijven op de eerste site.
+
 ## v4.12.1 - 2026-12-01
 
 - Voorbeeldtekst van het modelveld is vertaalbaar.
