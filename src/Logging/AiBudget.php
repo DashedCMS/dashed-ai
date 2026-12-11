@@ -38,11 +38,11 @@ class AiBudget
             }
 
             $flag = self::flagKey($threshold);
-            if (Customsetting::get($flag)) {
+            if (Customsetting::get($flag, AiLogSettings::settingsSiteId())) {
                 break;
             }
 
-            Customsetting::set($flag, now()->toDateTimeString());
+            Customsetting::set($flag, now()->toDateTimeString(), AiLogSettings::settingsSiteId());
             self::notify($threshold, $spent, $budget);
 
             break;
@@ -68,14 +68,14 @@ class AiBudget
 
     /**
      * Dezelfde regel als de factuurmeldingen: de ingestelde adressen van de
-     * actieve site, anders alle superadmins.
+     * eerste site (het budget is installatiebreed), anders alle superadmins.
      *
      * @return array<int, string>
      */
     public static function recipients(): array
     {
         $emails = [];
-        foreach ((array) (Customsetting::get('notification_invoice_emails', null, []) ?: []) as $email) {
+        foreach ((array) (Customsetting::get('notification_invoice_emails', AiLogSettings::settingsSiteId(), []) ?: []) as $email) {
             $email = strtolower(trim((string) $email));
             if ($email !== '' && ! in_array($email, $emails, true)) {
                 $emails[] = $email;

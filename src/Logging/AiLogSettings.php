@@ -2,11 +2,13 @@
 
 namespace Dashed\DashedAi\Logging;
 
+use Dashed\DashedCore\Classes\Sites;
 use Dashed\DashedCore\Models\Customsetting;
 
 /**
  * De instellingen van het AI-logboek: eerst Instellingen, AI, anders de
- * config. Gelezen zonder site, want het logboek is installatiebreed.
+ * config. Installatiebreed: altijd op de eerste site gelezen en geschreven,
+ * niet op de actieve site.
  */
 class AiLogSettings
 {
@@ -72,8 +74,18 @@ class AiLogSettings
         return array_values(array_filter($percentages, fn (int $p) => $p > 0));
     }
 
+    /**
+     * De site waarop de installatiebrede instellingen staan: de eerste.
+     */
+    public static function settingsSiteId(): ?string
+    {
+        $siteId = rescue(fn () => Sites::getFirstSite()['id'] ?? null, null, false);
+
+        return $siteId === null ? null : (string) $siteId;
+    }
+
     protected static function setting(string $key): mixed
     {
-        return rescue(fn () => Customsetting::get($key), null, false);
+        return rescue(fn () => Customsetting::get($key, self::settingsSiteId()), null, false);
     }
 }

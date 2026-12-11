@@ -63,9 +63,10 @@ class AiManager
         $this->providers[$provider->name()] = $provider;
     }
 
-    public function default(?AiCapability $capability = null): ?AiProvider
+    public function default(?AiCapability $capability = null, ?string $siteId = null): ?AiProvider
     {
-        $preferred = Customsetting::get('ai_default_provider');
+        // Zonder site: de actieve site. De standaardprovider is per site.
+        $preferred = Customsetting::get('ai_default_provider', $siteId);
 
         if ($preferred && isset($this->providers[$preferred])) {
             $provider = $this->providers[$preferred];
@@ -173,7 +174,7 @@ class AiManager
             return $options;
         }
 
-        $brief = $this->resolveToneOfVoiceBrief();
+        $brief = $this->resolveToneOfVoiceBrief(isset($options['site_id']) ? (string) $options['site_id'] : null);
         if ($brief === null) {
             return $options;
         }
@@ -188,14 +189,16 @@ class AiManager
      * Resolve de actieve Brief: handmatige override gaat voor de gegenereerde
      * Brief; geen Brief geconfigureerd retourneert null (geen prefix).
      */
-    protected function resolveToneOfVoiceBrief(): ?string
+    protected function resolveToneOfVoiceBrief(?string $siteId = null): ?string
     {
-        $override = trim((string) Customsetting::get('ai_tone_of_voice_brief_manual_override'));
+        // De Brief is per site: met `site_id` in de opties die van die site,
+        // anders de actieve site.
+        $override = trim((string) Customsetting::get('ai_tone_of_voice_brief_manual_override', $siteId));
         if ($override !== '') {
             return $override;
         }
 
-        $generated = trim((string) Customsetting::get('ai_tone_of_voice_brief'));
+        $generated = trim((string) Customsetting::get('ai_tone_of_voice_brief', $siteId));
 
         return $generated !== '' ? $generated : null;
     }

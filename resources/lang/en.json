@@ -63,6 +63,7 @@
     "Geen AI provider met vision capability beschikbaar": "No AI provider with vision capability available",
     "Geen mislukte aanroepen": "No failed calls",
     "Geen prijs bekend voor dit model; voeg hem toe aan de prijstabel in config/dashed-ai.php.": "No price known for this model; add it to the price table in config/dashed-ai.php.",
+    "Geldt voor alle sites.": "Applies to all sites.",
     "Gelukt": "Succeeded",
     "Genereer alt teksten voor alle afbeeldingen": "Generate alt texts for all images",
     "Genereer meta voor alle modellen": "Generate meta for all models",

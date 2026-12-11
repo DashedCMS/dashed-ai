@@ -16,6 +16,8 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Dashed\DashedAi\Logging\AiLogSettings;
 use Filament\Schemas\Contracts\HasSchemas;
 use Dashed\DashedCore\Models\Customsetting;
@@ -44,18 +46,24 @@ class AiSettingsPage extends Page implements HasSchemas
     public function mount(): void
     {
         $formData = [
-            'ai_default_provider' => Customsetting::get('ai_default_provider'),
-            'create_alt_text_for_new_uploaded_images' => Customsetting::get('create_alt_text_for_new_uploaded_images'),
-            'fal_api_key' => Customsetting::get('fal_api_key'),
-            'ai_tone_of_voice_brief' => Customsetting::get('ai_tone_of_voice_brief'),
-            'ai_tone_of_voice_brief_manual_override' => Customsetting::get('ai_tone_of_voice_brief_manual_override'),
-            'ai_tone_of_voice_max_age_days' => (int) Customsetting::get('ai_tone_of_voice_max_age_days', null, 30),
+            // Installatiebreed, op de eerste site.
             'ai_log_store_content' => AiLogSettings::storeContent(),
             'ai_log_max_content_chars' => AiLogSettings::maxContentChars(),
             'ai_usd_eur_rate' => AiLogSettings::usdEurRate(),
             'ai_pricing_overrides' => AiLogSettings::pricingOverrides(),
             'ai_monthly_budget_usd' => AiLogSettings::monthlyBudgetUsd() ?: null,
         ];
+
+        foreach (Sites::getSites() as $site) {
+            $sid = $site['id'];
+
+            $formData["ai_default_provider_{$sid}"] = Customsetting::get('ai_default_provider', $sid);
+            $formData["create_alt_text_for_new_uploaded_images_{$sid}"] = (bool) Customsetting::get('create_alt_text_for_new_uploaded_images', $sid);
+            $formData["fal_api_key_{$sid}"] = Customsetting::get('fal_api_key', $sid);
+            $formData["ai_tone_of_voice_brief_{$sid}"] = Customsetting::get('ai_tone_of_voice_brief', $sid);
+            $formData["ai_tone_of_voice_brief_manual_override_{$sid}"] = Customsetting::get('ai_tone_of_voice_brief_manual_override', $sid);
+            $formData["ai_tone_of_voice_max_age_days_{$sid}"] = (int) Customsetting::get('ai_tone_of_voice_max_age_days', $sid, 30);
+        }
 
         $manager = app(AiManager::class);
         foreach ($manager->providers() as $provider) {
@@ -78,46 +86,69 @@ class AiSettingsPage extends Page implements HasSchemas
             $providerOptions[$provider->name()] = $provider->label();
         }
 
-        $sections = [
-            Section::make(__('Algemeen'))
-                ->description(__('Kies de standaard AI provider. De tone-of-voice Brief hieronder is de enige merk-context die bij elke AI-aanroep wordt meegegeven.'))
-                ->schema([
-                    Select::make('ai_default_provider')
-                        ->label(__('Standaard AI provider'))
-                        ->options($providerOptions)
-                        ->placeholder(__('Automatisch (eerste beschikbare)'))
-                        ->helperText(__('Als deze niet beschikbaar is, wordt automatisch een andere verbonden provider gebruikt.')),
-                    Toggle::make('create_alt_text_for_new_uploaded_images')
-                        ->label(__('Automatisch alt-teksten genereren voor nieuwe uploads'))
-                        ->helperText(__('Let op: elke afbeelding die iemand in het beheer of de app uploadt is dan één betaalde AI-aanroep (vision), die de alt-tekst in elke taal van de site in één keer vult. Imports, afbeeldingen via een url en bijlagen uit de chat doen niet mee. Staat dit aan, dan loopt het verbruik mee met het aantal uploads; zie het AI-logboek.')),
-                ]),
+        $tabs = [];
 
-            Section::make(__('Tone-of-voice Brief'))
-                ->description(__('De Brief is de enige merk-context die bij elke AI-aanroep wordt meegegeven. AI genereert hem op basis van pages, artikelen en producten van deze site. Vernieuwt automatisch elke 30 dagen via de scheduler tenzij je een handmatige override hebt ingevuld.'))
+        foreach (Sites::getSites() as $site) {
+            $sid = $site['id'];
+
+            $tabs[] = Tab::make($sid)
+                ->label(ucfirst($site['name']))
                 ->schema([
-                    Textarea::make('ai_tone_of_voice_brief')
-                        ->label(__('Huidige Brief (gegenereerd door AI)'))
-                        ->disabled()
-                        ->dehydrated(false)
-                        ->rows(20)
-                        ->placeholder(__('Nog geen Brief gegenereerd. Klik bovenaan op "Vernieuw tone-of-voice Brief" om er een te genereren.'))
-                        ->helperText(fn (): string => $this->resolveLastGeneratedLabel()),
-                    Textarea::make('ai_tone_of_voice_brief_manual_override')
-                        ->label(__('Handmatige override (optioneel)'))
-                        ->rows(20)
-                        ->placeholder(__('Laat leeg om de gegenereerde Brief te gebruiken. Vul in om handmatig de toon vast te leggen of de gegenereerde versie bij te schaven.'))
-                        ->helperText(__('Wanneer dit veld is ingevuld, wordt het gebruikt in plaats van de gegenereerde Brief. De scheduler ververst geen sites met een actieve override.')),
-                    TextInput::make('ai_tone_of_voice_max_age_days')
-                        ->label(__('Maximale ouderdom van de Brief (dagen)'))
-                        ->numeric()
-                        ->minValue(1)
-                        ->maxValue(365)
-                        ->default(30)
-                        ->helperText(__('Daily-scheduler ververst de Brief wanneer hij ouder is dan dit aantal dagen.')),
-                ]),
+                    Section::make(__('Algemeen'))
+                        ->description(__('Kies de standaard AI provider. De tone-of-voice Brief hieronder is de enige merk-context die bij elke AI-aanroep wordt meegegeven.'))
+                        ->schema([
+                            Select::make("ai_default_provider_{$sid}")
+                                ->label(__('Standaard AI provider'))
+                                ->options($providerOptions)
+                                ->placeholder(__('Automatisch (eerste beschikbare)'))
+                                ->helperText(__('Als deze niet beschikbaar is, wordt automatisch een andere verbonden provider gebruikt.')),
+                            Toggle::make("create_alt_text_for_new_uploaded_images_{$sid}")
+                                ->label(__('Automatisch alt-teksten genereren voor nieuwe uploads'))
+                                ->helperText(__('Let op: elke afbeelding die iemand in het beheer of de app uploadt is dan één betaalde AI-aanroep (vision), die de alt-tekst in elke taal van de site in één keer vult. Imports, afbeeldingen via een url en bijlagen uit de chat doen niet mee. Staat dit aan, dan loopt het verbruik mee met het aantal uploads; zie het AI-logboek.')),
+                        ]),
+
+                    Section::make(__('Tone-of-voice Brief'))
+                        ->description(__('De Brief is de enige merk-context die bij elke AI-aanroep wordt meegegeven. AI genereert hem op basis van pages, artikelen en producten van deze site. Vernieuwt automatisch elke 30 dagen via de scheduler tenzij je een handmatige override hebt ingevuld.'))
+                        ->schema([
+                            Textarea::make("ai_tone_of_voice_brief_{$sid}")
+                                ->label(__('Huidige Brief (gegenereerd door AI)'))
+                                ->disabled()
+                                ->dehydrated(false)
+                                ->rows(20)
+                                ->placeholder(__('Nog geen Brief gegenereerd. Klik bovenaan op "Vernieuw tone-of-voice Brief" om er een te genereren.'))
+                                ->helperText(fn (): string => $this->resolveLastGeneratedLabel($sid)),
+                            Textarea::make("ai_tone_of_voice_brief_manual_override_{$sid}")
+                                ->label(__('Handmatige override (optioneel)'))
+                                ->rows(20)
+                                ->placeholder(__('Laat leeg om de gegenereerde Brief te gebruiken. Vul in om handmatig de toon vast te leggen of de gegenereerde versie bij te schaven.'))
+                                ->helperText(__('Wanneer dit veld is ingevuld, wordt het gebruikt in plaats van de gegenereerde Brief. De scheduler ververst geen sites met een actieve override.')),
+                            TextInput::make("ai_tone_of_voice_max_age_days_{$sid}")
+                                ->label(__('Maximale ouderdom van de Brief (dagen)'))
+                                ->numeric()
+                                ->minValue(1)
+                                ->maxValue(365)
+                                ->default(30)
+                                ->helperText(__('Daily-scheduler ververst de Brief wanneer hij ouder is dan dit aantal dagen.')),
+                        ]),
+
+                    Section::make(__('Afbeelding generatie (Fal.ai)'))
+                        ->description(__('Zodra hier een Fal.ai API sleutel staat, verschijnt er bij elk afbeelding-veld in de CMS een "Genereer met AI" knop. Met een referentieafbeelding wordt nano-banana/edit gebruikt, zonder referentie flux/dev.'))
+                        ->schema([
+                            TextInput::make("fal_api_key_{$sid}")
+                                ->label(__('Fal.ai API sleutel'))
+                                ->password()
+                                ->revealable()
+                                ->helperText(__('Je vindt je API sleutel op fal.ai → API Keys.'))
+                                ->placeholder(__('fal_...')),
+                        ]),
+                ]);
+        }
+
+        $sections = [
+            Tabs::make('Sites')->tabs($tabs),
 
             Section::make(__('Logboek en kosten'))
-                ->description(__('Elke aanroep van Claude, OpenAI, Fal.ai en DeepL komt in het AI-logboek (Systeem, AI-logboek) met tokens, duur en geschatte kosten. De kosten komen uit de prijstabel in config/dashed-ai.php en zijn een schatting, niet de factuur van de provider.'))
+                ->description(__('Elke aanroep van Claude, OpenAI, Fal.ai en DeepL komt in het AI-logboek (Systeem, AI-logboek) met tokens, duur en geschatte kosten. De kosten komen uit de prijstabel in config/dashed-ai.php en zijn een schatting, niet de factuur van de provider.') . ' ' . __('Geldt voor alle sites.'))
                 ->schema([
                     Toggle::make('ai_log_store_content')
                         ->label(__('Prompt en antwoord bewaren'))
@@ -144,7 +175,7 @@ class AiSettingsPage extends Page implements HasSchemas
                 ->columns(2),
 
             Section::make(__('Prijzen'))
-                ->description(__('Overschrijf of vul de prijstabel aan voor een nieuw model of een prijswijziging. Prijzen in USD per miljoen tokens, of per eenheid (afbeelding, megapixel). Een rij geldt voor het model met exact deze naam en voor modellen die ermee beginnen; de langste naam wint. Zonder rij geldt de standaardtabel.'))
+                ->description(__('Overschrijf of vul de prijstabel aan voor een nieuw model of een prijswijziging. Prijzen in USD per miljoen tokens, of per eenheid (afbeelding, megapixel). Een rij geldt voor het model met exact deze naam en voor modellen die ermee beginnen; de langste naam wint. Zonder rij geldt de standaardtabel.') . ' ' . __('Geldt voor alle sites.'))
                 ->schema([
                     Repeater::make('ai_pricing_overrides')
                         ->label(__('Prijsoverschrijvingen'))
@@ -175,17 +206,6 @@ class AiSettingsPage extends Page implements HasSchemas
                                     'unit' => __('Stuk'),
                                 ]),
                         ]),
-                ]),
-
-            Section::make(__('Afbeelding generatie (Fal.ai)'))
-                ->description(__('Zodra hier een Fal.ai API sleutel staat, verschijnt er bij elk afbeelding-veld in de CMS een "Genereer met AI" knop. Met een referentieafbeelding wordt nano-banana/edit gebruikt, zonder referentie flux/dev.'))
-                ->schema([
-                    TextInput::make('fal_api_key')
-                        ->label(__('Fal.ai API sleutel'))
-                        ->password()
-                        ->revealable()
-                        ->helperText(__('Je vindt je API sleutel op fal.ai → API Keys.'))
-                        ->placeholder(__('fal_...')),
                 ]),
         ];
 
@@ -218,9 +238,9 @@ class AiSettingsPage extends Page implements HasSchemas
      * Helper voor de helper-text op het Brief-veld: toont laatste-gegenereerd-op
      * + waarschuwing als de Brief verouderd is.
      */
-    protected function resolveLastGeneratedLabel(): string
+    protected function resolveLastGeneratedLabel(?string $siteId = null): string
     {
-        $generatedAt = Customsetting::get('ai_tone_of_voice_generated_at');
+        $generatedAt = Customsetting::get('ai_tone_of_voice_generated_at', $siteId);
         if (! $generatedAt) {
             return 'Nog niet gegenereerd.';
         }
@@ -231,41 +251,59 @@ class AiSettingsPage extends Page implements HasSchemas
             return 'Laatst gegenereerd op: ' . $generatedAt;
         }
 
-        $maxAge = (int) (Customsetting::get('ai_tone_of_voice_max_age_days', null, 30) ?: 30);
+        $maxAge = (int) (Customsetting::get('ai_tone_of_voice_max_age_days', $siteId, 30) ?: 30);
         $age = (int) $when->diffInDays(now());
         $stale = $age > $maxAge ? ' (verouderd, scheduler ververst zodra mogelijk)' : '';
 
         return 'Laatst gegenereerd op: ' . $when->format('d-m-Y H:i') . ' (' . $age . ' dagen geleden)' . $stale;
     }
 
-    public function submit(): void
+    /**
+     * Schrijft de instellingen weg. Per site: provider, alt-teksten, Fal.ai
+     * en de Brief. Installatiebreed (alleen op de eerste site): logboek,
+     * koers, prijzen en maandbudget. Apart van submit() zodat een test het
+     * zonder Livewire kan aanroepen.
+     */
+    public static function store(array $formData): void
     {
-        $formData = $this->form->getState();
         $manager = app(AiManager::class);
+        $sites = Sites::getSites();
+        $firstSiteId = $sites[0]['id'];
 
-        foreach (Sites::getSites() as $site) {
-            Customsetting::set('ai_default_provider', $formData['ai_default_provider'] ?? null, $site['id']);
-            Customsetting::set('create_alt_text_for_new_uploaded_images', $formData['create_alt_text_for_new_uploaded_images'] ?? false, $site['id']);
-            Customsetting::set('fal_api_key', $formData['fal_api_key'] ?? null, $site['id']);
-            Customsetting::set('ai_tone_of_voice_brief_manual_override', $formData['ai_tone_of_voice_brief_manual_override'] ?? null, $site['id']);
-            Customsetting::set('ai_tone_of_voice_max_age_days', (int) ($formData['ai_tone_of_voice_max_age_days'] ?? 30), $site['id']);
-            Customsetting::set('ai_log_store_content', (bool) ($formData['ai_log_store_content'] ?? true), $site['id']);
-            Customsetting::set('ai_log_max_content_chars', (int) ($formData['ai_log_max_content_chars'] ?? 20000), $site['id']);
-            Customsetting::set('ai_usd_eur_rate', (string) ($formData['ai_usd_eur_rate'] ?? '0.92'), $site['id']);
-            Customsetting::set('ai_pricing_overrides', array_values((array) ($formData['ai_pricing_overrides'] ?? [])), $site['id']);
-            Customsetting::set('ai_monthly_budget_usd', $formData['ai_monthly_budget_usd'] !== null && $formData['ai_monthly_budget_usd'] !== '' ? (string) $formData['ai_monthly_budget_usd'] : null, $site['id']);
+        Customsetting::set('ai_log_store_content', (bool) ($formData['ai_log_store_content'] ?? true), $firstSiteId);
+        Customsetting::set('ai_log_max_content_chars', (int) ($formData['ai_log_max_content_chars'] ?? 20000), $firstSiteId);
+        Customsetting::set('ai_usd_eur_rate', (string) ($formData['ai_usd_eur_rate'] ?? '0.92'), $firstSiteId);
+        Customsetting::set('ai_pricing_overrides', array_values((array) ($formData['ai_pricing_overrides'] ?? [])), $firstSiteId);
+        Customsetting::set('ai_monthly_budget_usd', ($formData['ai_monthly_budget_usd'] ?? null) !== null && $formData['ai_monthly_budget_usd'] !== '' ? (string) $formData['ai_monthly_budget_usd'] : null, $firstSiteId);
 
+        foreach ($sites as $site) {
+            $sid = $site['id'];
+
+            Customsetting::set('ai_default_provider', $formData["ai_default_provider_{$sid}"] ?? null, $sid);
+            Customsetting::set('create_alt_text_for_new_uploaded_images', $formData["create_alt_text_for_new_uploaded_images_{$sid}"] ?? false, $sid);
+            Customsetting::set('fal_api_key', $formData["fal_api_key_{$sid}"] ?? null, $sid);
+            Customsetting::set('ai_tone_of_voice_brief_manual_override', $formData["ai_tone_of_voice_brief_manual_override_{$sid}"] ?? null, $sid);
+            Customsetting::set('ai_tone_of_voice_max_age_days', (int) ($formData["ai_tone_of_voice_max_age_days_{$sid}"] ?? 30), $sid);
+
+            // De providerinstellingen (API-sleutels) blijven voor elke site gelijk.
             foreach ($manager->providers() as $provider) {
                 foreach ($provider->settingsSchema() as $component) {
                     if (method_exists($component, 'getName')) {
                         $name = $component->getName();
-                        Customsetting::set($name, $formData[$name] ?? null, $site['id']);
+                        Customsetting::set($name, $formData[$name] ?? null, $sid);
                     }
                 }
-
-                cache()->forget('ai_connected_'.$provider->name());
             }
         }
+
+        foreach ($manager->providers() as $provider) {
+            cache()->forget('ai_connected_'.$provider->name());
+        }
+    }
+
+    public function submit(): void
+    {
+        static::store($this->form->getState());
 
         Notification::make()
             ->title(__('AI instellingen opgeslagen'))
@@ -292,8 +330,9 @@ class AiSettingsPage extends Page implements HasSchemas
                 ->modalHeading(__('Tone-of-voice Brief opnieuw genereren'))
                 ->modalDescription(__('AI analyseert pages, artikelen en producten van deze site en bouwt een complete tone-of-voice Brief volgens de 9-onderdelen-briefing. Bestaande gegenereerde Brief wordt overschreven; een handmatige override blijft staan.'))
                 ->modalSubmitActionLabel(__('Vernieuw nu'))
-                ->action(function (): void {
-                    GenerateToneOfVoiceBriefJob::dispatch(null, auth()->id());
+                ->schema([static::siteSelect()])
+                ->action(function (array $data): void {
+                    GenerateToneOfVoiceBriefJob::dispatch((string) ($data['site'] ?? Sites::getFirstSite()['id']), auth()->id());
 
                     Notification::make()
                         ->title(__('Brief wordt op de achtergrond gegenereerd'))
@@ -310,8 +349,13 @@ class AiSettingsPage extends Page implements HasSchemas
                 ->modalHeading(__('Tone-of-voice Brief resetten'))
                 ->modalDescription(__('Verwijdert de gegenereerde Brief, de eventuele override en de bronnen-historie. AI-aanroepen lopen daarna zonder merk-context totdat je opnieuw genereert.'))
                 ->modalSubmitActionLabel(__('Reset'))
-                ->action(function (): void {
+                ->schema([static::siteSelect()])
+                ->action(function (array $data): void {
                     foreach (Sites::getSites() as $site) {
+                        if ((string) $site['id'] !== (string) ($data['site'] ?? $site['id'])) {
+                            continue;
+                        }
+
                         Customsetting::set('ai_tone_of_voice_brief', null, $site['id']);
                         Customsetting::set('ai_tone_of_voice_brief_manual_override', null, $site['id']);
                         Customsetting::set('ai_tone_of_voice_sources', null, $site['id']);
@@ -457,6 +501,18 @@ class AiSettingsPage extends Page implements HasSchemas
                         ->send();
                 }),
         ];
+    }
+
+    /**
+     * Kiest voor welke site een Brief-actie geldt.
+     */
+    protected static function siteSelect(): Select
+    {
+        return Select::make('site')
+            ->label(__('Site'))
+            ->options(collect(Sites::getSites())->mapWithKeys(fn ($site) => [(string) $site['id'] => $site['name']])->all())
+            ->default((string) (rescue(fn () => Sites::getActive(), null, false) ?: Sites::getFirstSite()['id']))
+            ->required();
     }
 
     /**
